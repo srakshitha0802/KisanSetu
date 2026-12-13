@@ -1,0 +1,662 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'srakshitha912@gmail.com' ||
+        request.auth.token.email == 'rakshithasemala@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserProfile(d, uid) {
+      return d.keys().hasAll([
+          'uid', 'displayName', 'role', 'preferredLanguage',
+          'isVerified', 'ratingAvg', 'ratingCount', 'createdAt', 'updatedAt'
+        ]) &&
+        d.keys().hasOnly([
+          'uid', 'displayName', 'role', 'state', 'district', 'villageOrCity',
+          'preferredLanguage', 'isVerified', 'ratingAvg', 'ratingCount', 'createdAt', 'updatedAt'
+        ]) &&
+        d.uid == uid &&
+        isValidId(d.uid) &&
+        d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 80 &&
+        d.role in ['farmer', 'transport', 'buyer', 'admin'] &&
+        (!('state' in d) || (d.state is string && d.state.size() <= 60)) &&
+        (!('district' in d) || (d.district is string && d.district.size() <= 60)) &&
+        (!('villageOrCity' in d) || (d.villageOrCity is string && d.villageOrCity.size() <= 80)) &&
+        d.preferredLanguage in ['en', 'hi', 'te'] &&
+        d.isVerified is bool &&
+        d.ratingAvg is number && d.ratingAvg >= 0 && d.ratingAvg <= 5 &&
+        d.ratingCount is int && d.ratingCount >= 0 &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(d, uid) {
+      return d.keys().hasAll(['uid', 'updatedAt']) &&
+        d.keys().hasOnly(['uid', 'phone', 'email', 'vehicleNumber', 'vehicleType', 'updatedAt']) &&
+        d.uid == uid &&
+        (!('phone' in d) || (d.phone is string && d.phone.size() <= 20)) &&
+        (!('email' in d) || (d.email is string && d.email.size() <= 120)) &&
+        (!('vehicleNumber' in d) || (d.vehicleNumber is string && d.vehicleNumber.size() <= 30)) &&
+        (!('vehicleType' in d) || (d.vehicleType is string && d.vehicleType.size() <= 60)) &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidProfitCalc(d) {
+      return d.keys().hasAll([
+          'ownerId', 'title', 'commodity', 'originLocation', 'destinationMarket',
+          'quantityKg', 'sellableKg', 'sellingPricePerKg', 'grossRevenue',
+          'totalExpenses', 'netProfit', 'profitPerKg', 'breakevenPerKg', 'createdAt'
+        ]) &&
+        d.keys().hasOnly([
+          'ownerId', 'title', 'commodity', 'originLocation', 'destinationMarket',
+          'quantityKg', 'sellableKg', 'sellingPricePerKg', 'grossRevenue',
+          'totalExpenses', 'netProfit', 'profitPerKg', 'breakevenPerKg',
+          'sharedTransportSavings', 'createdAt'
+        ]) &&
+        isValidId(d.ownerId) &&
+        d.title is string && d.title.size() >= 1 && d.title.size() <= 100 &&
+        d.commodity is string && d.commodity.size() >= 1 && d.commodity.size() <= 80 &&
+        d.originLocation is string && d.originLocation.size() >= 1 && d.originLocation.size() <= 80 &&
+        d.destinationMarket is string && d.destinationMarket.size() >= 1 && d.destinationMarket.size() <= 80 &&
+        d.quantityKg is number && d.quantityKg > 0 &&
+        d.sellableKg is number && d.sellableKg >= 0 &&
+        d.sellingPricePerKg is number && d.sellingPricePerKg >= 0 &&
+        d.grossRevenue is number &&
+        d.totalExpenses is number && d.totalExpenses >= 0 &&
+        d.netProfit is number &&
+        d.profitPerKg is number &&
+        d.breakevenPerKg is number && d.breakevenPerKg >= 0 &&
+        (!('sharedTransportSavings' in d) || d.sharedTransportSavings is number) &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidTransportTrip(d) {
+      return d.keys().hasAll([
+          'organizerId', 'organizerName', 'organizerRole', 'organizerVerified',
+          'origin', 'originLat', 'originLng', 'destination', 'destinationLat', 'destinationLng',
+          'waypoints', 'travelDate', 'departureTime', 'vehicleType',
+          'totalCapacityKg', 'occupiedCapacityKg', 'availableCapacityKg',
+          'estimatedTotalCost', 'costSharingMethod', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        d.keys().hasOnly([
+          'organizerId', 'organizerName', 'organizerRole', 'organizerVerified',
+          'origin', 'originLat', 'originLng', 'destination', 'destinationLat', 'destinationLng',
+          'waypoints', 'travelDate', 'departureTime', 'vehicleType',
+          'totalCapacityKg', 'occupiedCapacityKg', 'availableCapacityKg',
+          'estimatedTotalCost', 'costSharingMethod', 'preferredCommodities',
+          'distanceKm', 'status', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(d.organizerId) &&
+        d.organizerName is string && d.organizerName.size() >= 1 && d.organizerName.size() <= 80 &&
+        d.organizerRole in ['farmer', 'transport'] &&
+        d.organizerVerified is bool &&
+        d.origin is string && d.origin.size() >= 1 && d.origin.size() <= 80 &&
+        d.originLat is number && d.originLng is number &&
+        d.destination is string && d.destination.size() >= 1 && d.destination.size() <= 80 &&
+        d.destinationLat is number && d.destinationLng is number &&
+        d.waypoints is list && d.waypoints.size() <= 10 &&
+        (d.waypoints.size() == 0 || (d.waypoints[0] is string && d.waypoints[0].size() <= 80)) &&
+        d.travelDate is string && d.travelDate.size() == 10 && d.travelDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        d.departureTime is string && d.departureTime.size() >= 1 && d.departureTime.size() <= 20 &&
+        d.vehicleType is string && d.vehicleType.size() >= 1 && d.vehicleType.size() <= 60 &&
+        d.totalCapacityKg is number && d.totalCapacityKg > 0 && d.totalCapacityKg <= 50000 &&
+        d.occupiedCapacityKg is number && d.occupiedCapacityKg >= 0 && d.occupiedCapacityKg <= d.totalCapacityKg &&
+        d.availableCapacityKg is number && d.availableCapacityKg >= 0 && d.availableCapacityKg <= d.totalCapacityKg &&
+        (d.occupiedCapacityKg + d.availableCapacityKg) == d.totalCapacityKg &&
+        d.estimatedTotalCost is number && d.estimatedTotalCost >= 0 &&
+        d.costSharingMethod in ['weight', 'equal', 'custom'] &&
+        (!('preferredCommodities' in d) || (d.preferredCommodities is string && d.preferredCommodities.size() <= 120)) &&
+        (!('distanceKm' in d) || (d.distanceKm is number && d.distanceKm >= 0)) &&
+        d.status in ['open', 'request_received', 'confirmed', 'fully_booked', 'in_transit', 'completed', 'cancelled'] &&
+        (!('notes' in d) || (d.notes is string && d.notes.size() <= 300)) &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidTransportRequest(d, tripId) {
+      return d.keys().hasAll([
+          'tripId', 'requesterId', 'requesterName', 'commodity', 'quantityKg',
+          'pickupLocation', 'maxBudget', 'estimatedShare', 'agreedShare',
+          'loadingRequired', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        d.keys().hasOnly([
+          'tripId', 'requesterId', 'requesterName', 'commodity', 'quantityKg',
+          'pickupLocation', 'maxBudget', 'estimatedShare', 'agreedShare',
+          'loadingRequired', 'status', 'contactNote', 'createdAt', 'updatedAt'
+        ]) &&
+        d.tripId == tripId &&
+        isValidId(d.requesterId) &&
+        d.requesterName is string && d.requesterName.size() >= 1 && d.requesterName.size() <= 80 &&
+        d.commodity is string && d.commodity.size() >= 1 && d.commodity.size() <= 80 &&
+        d.quantityKg is number && d.quantityKg > 0 && d.quantityKg <= 50000 &&
+        d.pickupLocation is string && d.pickupLocation.size() >= 1 && d.pickupLocation.size() <= 100 &&
+        d.maxBudget is number && d.maxBudget >= 0 &&
+        d.estimatedShare is number && d.estimatedShare >= 0 &&
+        d.agreedShare is number && d.agreedShare >= 0 &&
+        d.loadingRequired is bool &&
+        d.status in ['pending', 'accepted', 'rejected', 'withdrawn', 'cancelled'] &&
+        (!('contactNote' in d) || (d.contactNote is string && d.contactNote.size() <= 120)) &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidTransportNeed(d) {
+      return d.keys().hasAll([
+          'farmerId', 'farmerName', 'origin', 'originLat', 'originLng',
+          'destination', 'destinationLat', 'destinationLng', 'travelDate',
+          'commodity', 'quantityKg', 'maxBudget', 'loadingRequired',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        d.keys().hasOnly([
+          'farmerId', 'farmerName', 'origin', 'originLat', 'originLng',
+          'destination', 'destinationLat', 'destinationLng', 'travelDate',
+          'preferredTime', 'commodity', 'quantityKg', 'requiredVehicleType',
+          'maxBudget', 'loadingRequired', 'contactPreference',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(d.farmerId) &&
+        d.farmerName is string && d.farmerName.size() >= 1 && d.farmerName.size() <= 80 &&
+        d.origin is string && d.origin.size() >= 1 && d.origin.size() <= 80 &&
+        d.originLat is number && d.originLng is number &&
+        d.destination is string && d.destination.size() >= 1 && d.destination.size() <= 80 &&
+        d.destinationLat is number && d.destinationLng is number &&
+        d.travelDate is string && d.travelDate.size() == 10 && d.travelDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+        (!('preferredTime' in d) || (d.preferredTime is string && d.preferredTime.size() <= 20)) &&
+        d.commodity is string && d.commodity.size() >= 1 && d.commodity.size() <= 80 &&
+        d.quantityKg is number && d.quantityKg > 0 && d.quantityKg <= 50000 &&
+        (!('requiredVehicleType' in d) || (d.requiredVehicleType is string && d.requiredVehicleType.size() <= 60)) &&
+        d.maxBudget is number && d.maxBudget >= 0 &&
+        d.loadingRequired is bool &&
+        (!('contactPreference' in d) || (d.contactPreference is string && d.contactPreference.size() <= 40)) &&
+        d.status in ['open', 'matched', 'cancelled'] &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidBuyerRequirement(d) {
+      return d.keys().hasAll([
+          'buyerId', 'buyerName', 'commodity', 'quantityKg',
+          'deliveryLocation', 'expectedPricePerKg', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        d.keys().hasOnly([
+          'buyerId', 'buyerName', 'businessName', 'commodity', 'category',
+          'buyerType', 'quantityKg', 'preferredGrade', 'deliveryLocation',
+          'expectedPricePerKg', 'purchaseDate', 'paymentTerms', 'notes',
+          'lat', 'lng', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(d.buyerId) &&
+        d.buyerName is string && d.buyerName.size() >= 1 && d.buyerName.size() <= 80 &&
+        (!('businessName' in d) || (d.businessName is string && d.businessName.size() <= 100)) &&
+        d.commodity is string && d.commodity.size() >= 1 && d.commodity.size() <= 80 &&
+        (!('category' in d) || (d.category is string && d.category.size() <= 50)) &&
+        (!('buyerType' in d) || d.buyerType in ['bulk_wholesaler', 'supermarket_chain', 'processor_exporter', 'kirana_aggregator', 'mandi_trader']) &&
+        d.quantityKg is number && d.quantityKg > 0 &&
+        (!('preferredGrade' in d) || (d.preferredGrade is string && d.preferredGrade.size() <= 40)) &&
+        d.deliveryLocation is string && d.deliveryLocation.size() >= 1 && d.deliveryLocation.size() <= 100 &&
+        d.expectedPricePerKg is number && d.expectedPricePerKg > 0 &&
+        (!('purchaseDate' in d) || (d.purchaseDate is string && d.purchaseDate.size() <= 20)) &&
+        (!('paymentTerms' in d) || (d.paymentTerms is string && d.paymentTerms.size() <= 60)) &&
+        (!('notes' in d) || (d.notes is string && d.notes.size() <= 300)) &&
+        (!('lat' in d) || d.lat is number) &&
+        (!('lng' in d) || d.lng is number) &&
+        d.status in ['open', 'fulfilled', 'closed', 'flagged'] &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidBuyerEnquiry(d, reqId) {
+      return d.keys().hasAll([
+          'requirementId', 'buyerId', 'farmerId', 'farmerName',
+          'offeredQuantityKg', 'askingPricePerKg', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        d.keys().hasOnly([
+          'requirementId', 'buyerId', 'farmerId', 'farmerName',
+          'offeredQuantityKg', 'askingPricePerKg', 'message', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        d.requirementId == reqId &&
+        isValidId(d.buyerId) &&
+        isValidId(d.farmerId) &&
+        d.farmerName is string && d.farmerName.size() >= 1 && d.farmerName.size() <= 80 &&
+        d.offeredQuantityKg is number && d.offeredQuantityKg > 0 &&
+        d.askingPricePerKg is number && d.askingPricePerKg > 0 &&
+        (!('message' in d) || (d.message is string && d.message.size() <= 300)) &&
+        d.status in ['sent', 'negotiating', 'accepted', 'declined'] &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidReview(d) {
+      return d.keys().hasAll(['reviewerId', 'reviewerName', 'targetUserId', 'tripId', 'rating', 'createdAt']) &&
+        d.keys().hasOnly(['reviewerId', 'reviewerName', 'targetUserId', 'tripId', 'rating', 'comment', 'createdAt']) &&
+        isValidId(d.reviewerId) &&
+        d.reviewerName is string && d.reviewerName.size() >= 1 && d.reviewerName.size() <= 80 &&
+        isValidId(d.targetUserId) &&
+        isValidId(d.tripId) &&
+        d.rating is number && d.rating >= 1 && d.rating <= 5 &&
+        (!('comment' in d) || (d.comment is string && d.comment.size() <= 300)) &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidReport(d) {
+      return d.keys().hasAll(['reporterId', 'targetType', 'targetId', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+        d.keys().hasOnly(['reporterId', 'targetType', 'targetId', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(d.reporterId) &&
+        d.targetType in ['user', 'trip', 'buyer_requirement'] &&
+        d.targetId is string && d.targetId.size() >= 1 && d.targetId.size() <= 128 &&
+        d.reason is string && d.reason.size() >= 1 && d.reason.size() <= 300 &&
+        d.status in ['open', 'investigating', 'resolved', 'dismissed'] &&
+        d.createdAt is timestamp &&
+        d.updatedAt is timestamp;
+    }
+
+    function isValidNotification(d) {
+      return d.keys().hasAll(['userId', 'senderId', 'title', 'body', 'type', 'isRead', 'createdAt']) &&
+        d.keys().hasOnly(['userId', 'senderId', 'title', 'body', 'type', 'isRead', 'createdAt']) &&
+        isValidId(d.userId) &&
+        isValidId(d.senderId) &&
+        d.title is string && d.title.size() >= 1 && d.title.size() <= 100 &&
+        d.body is string && d.body.size() >= 1 && d.body.size() <= 300 &&
+        d.type in ['transport', 'buyer', 'admin', 'system'] &&
+        d.isRead is bool &&
+        d.createdAt is timestamp;
+    }
+
+    function isValidCropScan(d) {
+      return d.keys().hasAll([
+          'ownerId', 'detectedCrop', 'mode', 'overallStatus', 'qualityGrade',
+          'qualityScore', 'verdictHeadline', 'ambientShelfLife', 'coldStorageShelfLife',
+          'sellingUrgency', 'topAction', 'language', 'createdAt'
+        ]) &&
+        d.keys().hasOnly([
+          'ownerId', 'detectedCrop', 'mode', 'overallStatus', 'qualityGrade',
+          'qualityScore', 'verdictHeadline', 'ambientShelfLife', 'coldStorageShelfLife',
+          'sellingUrgency', 'topAction', 'language', 'createdAt'
+        ]) &&
+        isValidId(d.ownerId) &&
+        d.detectedCrop is string && d.detectedCrop.size() >= 1 && d.detectedCrop.size() <= 80 &&
+        d.mode in ['both', 'health', 'freshness'] &&
+        d.overallStatus in ['excellent', 'good', 'caution', 'critical'] &&
+        d.qualityGrade in ['Grade-A', 'Grade-B', 'Grade-C', 'Reject'] &&
+        d.qualityScore is number && d.qualityScore >= 0 && d.qualityScore <= 100 &&
+        d.verdictHeadline is string && d.verdictHeadline.size() >= 1 && d.verdictHeadline.size() <= 160 &&
+        d.ambientShelfLife is string && d.ambientShelfLife.size() >= 1 && d.ambientShelfLife.size() <= 80 &&
+        d.coldStorageShelfLife is string && d.coldStorageShelfLife.size() >= 1 && d.coldStorageShelfLife.size() <= 80 &&
+        d.sellingUrgency in ['immediate', 'within_24h', 'within_3_days', 'storable'] &&
+        d.topAction is string && d.topAction.size() >= 1 && d.topAction.size() <= 240 &&
+        d.language in ['en', 'hi', 'te'] &&
+        d.createdAt is timestamp;
+    }
+
+    // 4. Collection Rules
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isSignedIn();
+      allow list: if isAdmin() || (isSignedIn() && resource.data.isVerified == true);
+      allow create: if isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() || (
+            isOwner(userId) &&
+            incoming().role in ['farmer', 'transport', 'buyer'] &&
+            incoming().isVerified == false &&
+            incoming().ratingAvg == 0 &&
+            incoming().ratingCount == 0
+          )
+        );
+      allow update: if isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() || (
+            isOwner(userId) &&
+            incoming().role in ['farmer', 'transport', 'buyer'] &&
+            incoming().isVerified == existing().isVerified &&
+            incoming().ratingAvg == existing().ratingAvg &&
+            incoming().ratingCount == existing().ratingCount &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'role', 'state', 'district', 'villageOrCity', 'preferredLanguage', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create, update: if isValidId(userId) &&
+          isValidId(docId) &&
+          isValidUserPrivate(incoming(), userId) &&
+          incoming().updatedAt == request.time &&
+          (isOwner(userId) || isAdmin());
+        allow delete: if isValidId(userId) && isValidId(docId) && isAdmin();
+      }
+    }
+
+    match /profitCalculations/{calcId} {
+      allow get: if isValidId(calcId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(calcId) &&
+        isVerifiedUser() &&
+        isValidProfitCalc(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(calcId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    match /transportTrips/{tripId} {
+      allow get: if isValidId(tripId);
+      allow list: if resource.data.status in ['open', 'request_received', 'confirmed', 'fully_booked', 'in_transit', 'completed', 'cancelled'];
+      allow create: if isValidId(tripId) &&
+        isVerifiedUser() &&
+        isValidTransportTrip(incoming()) &&
+        incoming().organizerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().status in ['open'] &&
+        (
+          incoming().organizerVerified == false ||
+          (
+            exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isVerified == true
+          )
+        );
+      allow update: if isValidId(tripId) &&
+        isVerifiedUser() &&
+        isValidTransportTrip(incoming()) &&
+        incoming().organizerId == existing().organizerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() || (
+            existing().status in ['open', 'request_received', 'confirmed', 'fully_booked', 'in_transit'] &&
+            isOwner(existing().organizerId) &&
+            incoming().organizerVerified == existing().organizerVerified &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'occupiedCapacityKg', 'availableCapacityKg', 'status', 'estimatedTotalCost', 'notes', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(tripId) && isAdmin();
+
+      match /requests/{requestId} {
+        allow get: if isValidId(tripId) &&
+          isValidId(requestId) &&
+          isVerifiedUser() &&
+          (
+            isAdmin() ||
+            existing().requesterId == request.auth.uid ||
+            get(/databases/$(database)/documents/transportTrips/$(tripId)).data.organizerId == request.auth.uid
+          );
+        allow list: if isValidId(tripId) &&
+          isVerifiedUser() &&
+          (
+            isAdmin() ||
+            resource.data.requesterId == request.auth.uid ||
+            get(/databases/$(database)/documents/transportTrips/$(tripId)).data.organizerId == request.auth.uid
+          );
+        allow create: if isValidId(tripId) &&
+          isValidId(requestId) &&
+          isVerifiedUser() &&
+          isValidTransportRequest(incoming(), tripId) &&
+          incoming().requesterId == request.auth.uid &&
+          incoming().status == 'pending' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/transportTrips/$(tripId)) &&
+          get(/databases/$(database)/documents/transportTrips/$(tripId)).data.organizerId != request.auth.uid &&
+          get(/databases/$(database)/documents/transportTrips/$(tripId)).data.availableCapacityKg >= incoming().quantityKg &&
+          get(/databases/$(database)/documents/transportTrips/$(tripId)).data.status in ['open', 'request_received', 'confirmed'];
+        allow update: if isValidId(tripId) &&
+          isValidId(requestId) &&
+          isVerifiedUser() &&
+          isValidTransportRequest(incoming(), tripId) &&
+          incoming().tripId == existing().tripId &&
+          incoming().requesterId == existing().requesterId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              // Action 1: Requester withdraws a pending request
+              isOwner(existing().requesterId) &&
+              existing().status == 'pending' &&
+              incoming().status == 'withdrawn' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            ) ||
+            (
+              // Action 2: Trip organizer accepts or rejects pending request
+              get(/databases/$(database)/documents/transportTrips/$(tripId)).data.organizerId == request.auth.uid &&
+              existing().status == 'pending' &&
+              incoming().status in ['accepted', 'rejected'] &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'agreedShare', 'updatedAt'])
+            ) ||
+            (
+              // Action 3: Trip organizer cancels an accepted request (when cancelling trip)
+              get(/databases/$(database)/documents/transportTrips/$(tripId)).data.organizerId == request.auth.uid &&
+              existing().status == 'accepted' &&
+              incoming().status == 'cancelled' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            )
+          );
+        allow delete: if isValidId(tripId) && isValidId(requestId) && isAdmin();
+      }
+    }
+
+    match /transportNeeds/{needId} {
+      allow get: if isValidId(needId);
+      allow list: if resource.data.status in ['open', 'matched', 'cancelled'];
+      allow create: if isValidId(needId) &&
+        isVerifiedUser() &&
+        isValidTransportNeed(incoming()) &&
+        incoming().farmerId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(needId) &&
+        isVerifiedUser() &&
+        isValidTransportNeed(incoming()) &&
+        incoming().farmerId == existing().farmerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() || (
+            isOwner(existing().farmerId) &&
+            existing().status in ['open', 'matched'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'maxBudget', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(needId) && (isOwner(existing().farmerId) || isAdmin());
+    }
+
+    match /buyerRequirements/{reqId} {
+      allow get: if isValidId(reqId);
+      allow list: if resource.data.status in ['open', 'fulfilled', 'closed', 'flagged'];
+      allow create: if isValidId(reqId) &&
+        isVerifiedUser() &&
+        isValidBuyerRequirement(incoming()) &&
+        incoming().buyerId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(reqId) &&
+        isVerifiedUser() &&
+        isValidBuyerRequirement(incoming()) &&
+        incoming().buyerId == existing().buyerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() || (
+            isOwner(existing().buyerId) &&
+            existing().status in ['open'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'expectedPricePerKg', 'notes', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(reqId) && (isOwner(existing().buyerId) || isAdmin());
+
+      match /enquiries/{enquiryId} {
+        allow get: if isValidId(reqId) &&
+          isValidId(enquiryId) &&
+          isVerifiedUser() &&
+          (
+            isAdmin() ||
+            existing().farmerId == request.auth.uid ||
+            existing().buyerId == request.auth.uid
+          );
+        allow list: if isValidId(reqId) &&
+          isVerifiedUser() &&
+          (
+            isAdmin() ||
+            resource.data.farmerId == request.auth.uid ||
+            resource.data.buyerId == request.auth.uid
+          );
+        allow create: if isValidId(reqId) &&
+          isValidId(enquiryId) &&
+          isVerifiedUser() &&
+          isValidBuyerEnquiry(incoming(), reqId) &&
+          incoming().farmerId == request.auth.uid &&
+          incoming().status == 'sent' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/buyerRequirements/$(reqId)) &&
+          get(/databases/$(database)/documents/buyerRequirements/$(reqId)).data.buyerId == incoming().buyerId;
+        allow update: if isValidId(reqId) &&
+          isValidId(enquiryId) &&
+          isVerifiedUser() &&
+          isValidBuyerEnquiry(incoming(), reqId) &&
+          incoming().requirementId == existing().requirementId &&
+          incoming().buyerId == existing().buyerId &&
+          incoming().farmerId == existing().farmerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            (
+              isOwner(existing().buyerId) &&
+              existing().status in ['sent', 'negotiating'] &&
+              incoming().status in ['negotiating', 'accepted', 'declined'] &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            ) ||
+            (
+              isOwner(existing().farmerId) &&
+              existing().status in ['sent', 'negotiating'] &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['askingPricePerKg', 'offeredQuantityKg', 'message', 'updatedAt'])
+            )
+          );
+        allow delete: if isValidId(reqId) && isValidId(enquiryId) && isAdmin();
+      }
+    }
+
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId);
+      allow list: if resource.data.rating >= 1 && resource.data.rating <= 5;
+      allow create: if isValidId(reviewId) &&
+        isVerifiedUser() &&
+        isValidReview(incoming()) &&
+        incoming().reviewerId == request.auth.uid &&
+        incoming().targetUserId != request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(reviewId) && isAdmin();
+    }
+
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && (isOwner(existing().reporterId) || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.reporterId == request.auth.uid || isAdmin());
+      allow create: if isValidId(reportId) &&
+        isVerifiedUser() &&
+        isValidReport(incoming()) &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(reportId) &&
+        isAdmin() &&
+        isValidReport(incoming()) &&
+        incoming().reporterId == existing().reporterId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    match /notifications/{notifId} {
+      allow get: if isValidId(notifId) && (isOwner(existing().userId) || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(notifId) &&
+        isVerifiedUser() &&
+        isValidNotification(incoming()) &&
+        incoming().senderId == request.auth.uid &&
+        incoming().isRead == false &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(notifId) &&
+        isVerifiedUser() &&
+        isValidNotification(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().senderId == existing().senderId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isAdmin() || (
+            isOwner(existing().userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['isRead'])
+          )
+        );
+      allow delete: if isValidId(notifId) && (isOwner(existing().userId) || isAdmin());
+    }
+
+    match /cropScans/{scanId} {
+      allow get: if isValidId(scanId) && (isOwner(existing().ownerId) || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(scanId) &&
+        isVerifiedUser() &&
+        isValidCropScan(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(scanId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+  }
+}

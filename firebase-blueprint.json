@@ -1,0 +1,316 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public operational profile for farmers, transport providers, buyers, and admins without PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["farmer", "transport", "buyer", "admin"] },
+        "state": { "type": "string", "maxLength": 60 },
+        "district": { "type": "string", "maxLength": 60 },
+        "villageOrCity": { "type": "string", "maxLength": 80 },
+        "preferredLanguage": { "type": "string", "enum": ["en", "hi", "te"] },
+        "isVerified": { "type": "boolean" },
+        "ratingAvg": { "type": "number" },
+        "ratingCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "preferredLanguage", "isVerified", "ratingAvg", "ratingCount", "createdAt", "updatedAt"]
+    },
+    "UserPrivateContact": {
+      "title": "UserPrivateContact",
+      "description": "Isolated PII contact and vehicle registration metadata restricted strictly to the profile owner or admins.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "phone": { "type": "string", "maxLength": 20 },
+        "email": { "type": "string", "maxLength": 120 },
+        "vehicleNumber": { "type": "string", "maxLength": 30 },
+        "vehicleType": { "type": "string", "maxLength": 60 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator allowlist document keyed by UID.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "ProfitCalculation": {
+      "title": "ProfitCalculation",
+      "description": "Saved farm profit, spoilage, and net realization calculation owned by a farmer.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "commodity": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "originLocation": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "destinationMarket": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "quantityKg": { "type": "number" },
+        "sellableKg": { "type": "number" },
+        "sellingPricePerKg": { "type": "number" },
+        "grossRevenue": { "type": "number" },
+        "totalExpenses": { "type": "number" },
+        "netProfit": { "type": "number" },
+        "profitPerKg": { "type": "number" },
+        "breakevenPerKg": { "type": "number" },
+        "sharedTransportSavings": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "commodity", "originLocation", "destinationMarket", "quantityKg", "sellableKg", "sellingPricePerKg", "grossRevenue", "totalExpenses", "netProfit", "profitPerKg", "breakevenPerKg", "createdAt"]
+    },
+    "TransportTrip": {
+      "title": "TransportTrip",
+      "description": "Shared agricultural vehicle journey offered by a farmer or transport provider with atomic capacity tracking.",
+      "type": "object",
+      "properties": {
+        "organizerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organizerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "organizerRole": { "type": "string", "enum": ["farmer", "transport"] },
+        "organizerVerified": { "type": "boolean" },
+        "origin": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "originLat": { "type": "number" },
+        "originLng": { "type": "number" },
+        "destination": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "destinationLat": { "type": "number" },
+        "destinationLng": { "type": "number" },
+        "waypoints": { "type": "array" },
+        "travelDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "departureTime": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "vehicleType": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "totalCapacityKg": { "type": "number" },
+        "occupiedCapacityKg": { "type": "number" },
+        "availableCapacityKg": { "type": "number" },
+        "estimatedTotalCost": { "type": "number" },
+        "costSharingMethod": { "type": "string", "enum": ["weight", "equal", "custom"] },
+        "preferredCommodities": { "type": "string", "maxLength": 120 },
+        "distanceKm": { "type": "number" },
+        "status": { "type": "string", "enum": ["open", "request_received", "confirmed", "fully_booked", "in_transit", "completed", "cancelled"] },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["organizerId", "organizerName", "organizerRole", "organizerVerified", "origin", "originLat", "originLng", "destination", "destinationLat", "destinationLng", "waypoints", "travelDate", "departureTime", "vehicleType", "totalCapacityKg", "occupiedCapacityKg", "availableCapacityKg", "estimatedTotalCost", "costSharingMethod", "status", "createdAt", "updatedAt"]
+    },
+    "TransportRequest": {
+      "title": "TransportRequest",
+      "description": "Farmer request to join an existing shared transport trip.",
+      "type": "object",
+      "properties": {
+        "tripId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requesterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "requesterName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "commodity": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "quantityKg": { "type": "number" },
+        "pickupLocation": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "maxBudget": { "type": "number" },
+        "estimatedShare": { "type": "number" },
+        "agreedShare": { "type": "number" },
+        "loadingRequired": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected", "withdrawn", "cancelled"] },
+        "contactNote": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tripId", "requesterId", "requesterName", "commodity", "quantityKg", "pickupLocation", "maxBudget", "estimatedShare", "agreedShare", "loadingRequired", "status", "createdAt", "updatedAt"]
+    },
+    "TransportNeed": {
+      "title": "TransportNeed",
+      "description": "Farmer published requirement seeking shared transport along a route.",
+      "type": "object",
+      "properties": {
+        "farmerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "origin": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "originLat": { "type": "number" },
+        "originLng": { "type": "number" },
+        "destination": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "destinationLat": { "type": "number" },
+        "destinationLng": { "type": "number" },
+        "travelDate": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "preferredTime": { "type": "string", "maxLength": 20 },
+        "commodity": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "quantityKg": { "type": "number" },
+        "requiredVehicleType": { "type": "string", "maxLength": 60 },
+        "maxBudget": { "type": "number" },
+        "loadingRequired": { "type": "boolean" },
+        "contactPreference": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["open", "matched", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["farmerId", "farmerName", "origin", "originLat", "originLng", "destination", "destinationLat", "destinationLng", "travelDate", "commodity", "quantityKg", "maxBudget", "loadingRequired", "status", "createdAt", "updatedAt"]
+    },
+    "BuyerRequirement": {
+      "title": "BuyerRequirement",
+      "description": "Advertised buying requirement published by a trader or buyer (not a confirmed purchase order).",
+      "type": "object",
+      "properties": {
+        "buyerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "businessName": { "type": "string", "maxLength": 100 },
+        "commodity": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "quantityKg": { "type": "number" },
+        "preferredGrade": { "type": "string", "maxLength": 40 },
+        "deliveryLocation": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "expectedPricePerKg": { "type": "number" },
+        "purchaseDate": { "type": "string", "maxLength": 20 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["open", "fulfilled", "closed", "flagged"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["buyerId", "buyerName", "commodity", "quantityKg", "deliveryLocation", "expectedPricePerKg", "status", "createdAt", "updatedAt"]
+    },
+    "BuyerEnquiry": {
+      "title": "BuyerEnquiry",
+      "description": "Farmer produce offer and price negotiation sent to a buyer requirement.",
+      "type": "object",
+      "properties": {
+        "requirementId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "buyerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "farmerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "offeredQuantityKg": { "type": "number" },
+        "askingPricePerKg": { "type": "number" },
+        "message": { "type": "string", "maxLength": 300 },
+        "status": { "type": "string", "enum": ["sent", "negotiating", "accepted", "declined"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["requirementId", "buyerId", "farmerId", "farmerName", "offeredQuantityKg", "askingPricePerKg", "status", "createdAt", "updatedAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Post-trip rating and review between farmers and transport organizers.",
+      "type": "object",
+      "properties": {
+        "reviewerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reviewerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "targetUserId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tripId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reviewerId", "reviewerName", "targetUserId", "tripId", "rating", "createdAt"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "User safety or suspicious listing report reviewed by platform administrators.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["user", "trip", "buyer_requirement"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "status": { "type": "string", "enum": ["open", "investigating", "resolved", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "targetType", "targetId", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app notification directed to a specific user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "type": { "type": "string", "enum": ["transport", "buyer", "admin", "system"] },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "senderId", "title", "body", "type", "isRead", "createdAt"]
+    },
+    "CropScan": {
+      "title": "CropScan",
+      "description": "Structured AI Crop Doctor quality and shelf-life scan summary owned by a farmer (no raw base64 images).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "detectedCrop": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "mode": { "type": "string", "enum": ["both", "health", "freshness"] },
+        "overallStatus": { "type": "string", "enum": ["excellent", "good", "caution", "critical"] },
+        "qualityGrade": { "type": "string", "enum": ["Grade-A", "Grade-B", "Grade-C", "Reject"] },
+        "qualityScore": { "type": "number" },
+        "verdictHeadline": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "ambientShelfLife": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "coldStorageShelfLife": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "sellingUrgency": { "type": "string", "enum": ["immediate", "within_24h", "within_3_days", "storable"] },
+        "topAction": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "language": { "type": "string", "enum": ["en", "hi", "te"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "detectedCrop", "mode", "overallStatus", "qualityGrade", "qualityScore",
+        "verdictHeadline", "ambientShelfLife", "coldStorageShelfLife", "sellingUrgency",
+        "topAction", "language", "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public profile metadata for platform participants (no PII)."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateContact" },
+      "description": "Owner-only and admin-only PII contact and vehicle metadata."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role allowlist."
+    },
+    "/profitCalculations/{calcId}": {
+      "schema": { "$ref": "#/entities/ProfitCalculation" },
+      "description": "Farmer saved profit & loss scenarios."
+    },
+    "/transportTrips/{tripId}": {
+      "schema": { "$ref": "#/entities/TransportTrip" },
+      "description": "Published shared transportation journeys."
+    },
+    "/transportTrips/{tripId}/requests/{requestId}": {
+      "schema": { "$ref": "#/entities/TransportRequest" },
+      "description": "Farmer join requests and accepted cargo allocations for a trip."
+    },
+    "/transportNeeds/{needId}": {
+      "schema": { "$ref": "#/entities/TransportNeed" },
+      "description": "Farmer requests looking for shared transportation."
+    },
+    "/buyerRequirements/{reqId}": {
+      "schema": { "$ref": "#/entities/BuyerRequirement" },
+      "description": "Advertised buyer/trader produce requirements."
+    },
+    "/buyerRequirements/{reqId}/enquiries/{enquiryId}": {
+      "schema": { "$ref": "#/entities/BuyerEnquiry" },
+      "description": "Farmer enquiries sent to buyer requirements."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "User ratings and reviews."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "Safety reports for admin moderation."
+    },
+    "/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "User-scoped notifications."
+    },
+    "/cropScans/{scanId}": {
+      "schema": { "$ref": "#/entities/CropScan" },
+      "description": "Farmer saved AI Crop Doctor health & freshness scan summaries."
+    }
+  }
+}

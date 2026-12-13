@@ -1,0 +1,11 @@
+{
+  "name": "Remix Mandi Mitra",
+  "description": "Smart agricultural market explorer, mandi comparison, profit \u0026 loss calculator, and multilingual AI assistant for Indian farmers.",
+  "requestFramePermissions": [
+    "microphone",
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

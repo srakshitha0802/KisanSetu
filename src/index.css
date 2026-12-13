@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: "Bricolage Grotesque", "Noto Sans Devanagari", "Noto Sans Telugu", system-ui, sans-serif;
+    --font-sans: "Manrope", "Noto Sans Devanagari", "Noto Sans Telugu", system-ui, -apple-system, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+    --surface-canvas: #f3f6f1;
+    --surface-card: #ffffff;
+    --surface-subtle: #e9efe6;
+    --border-hairline: #dce4d9;
+    --brand-forest: #166534;
+    --brand-forest-deep: #0b2017;
+    --brand-gold: #f5b731;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    background-color: var(--surface-canvas);
+    color: #15211a;
+  }
+
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .font-mono-num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.bg-agrarian-grain {
+  background-color: #f3f6f1;
+  background-image:
+    radial-gradient(at 10% 4%, rgba(22, 101, 52, 0.07) 0px, transparent 42%),
+    radial-gradient(at 92% 10%, rgba(245, 183, 49, 0.08) 0px, transparent 40%);
+}
+
+.bg-contour-emerald {
+  background-color: #0b2017;
+  background-image:
+    radial-gradient(at 88% 14%, rgba(245, 183, 49, 0.16) 0px, transparent 50%),
+    radial-gradient(at 12% 88%, rgba(22, 163, 74, 0.18) 0px, transparent 48%);
+}
+
+.transition-organic {
+  transition-property: transform, opacity, border-color, background-color, box-shadow;
+  transition-duration: 200ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.card-editorial {
+  background-color: #ffffff;
+  border: 1px solid #dce4d9;
+  border-radius: 1.25rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
